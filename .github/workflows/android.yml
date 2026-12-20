@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -67,6 +69,18 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "../out/Vortex-${{ steps.ver.outputs.name }}.apk"
           cp app/build/outputs/apk/release/app-release.apk ../out/Vortex.apk
 
+      - name: Novidades desta versão
+        run: |
+          V="${{ steps.ver.outputs.name }}"
+          PREV=$(git tag --sort=-v:refname | grep -E '^v[0-9]' | grep -vx "v$V" | head -1)
+          {
+            echo "Baixe o arquivo Vortex.apk abaixo e instale no celular. Quem já tem o app recebe o aviso de atualização ao abrir."
+            echo
+            echo "O que mudou:"
+            if [ -n "$PREV" ]; then git log --no-merges --format='- %s' "$PREV..HEAD"; else git log --no-merges --format='- %s'; fi
+          } > notes.md
+          cat notes.md
+
       - uses: actions/upload-artifact@v4
         with:
           name: Vortex-${{ steps.ver.outputs.name }}
@@ -79,6 +93,4 @@ jobs:
           name: Vortex ${{ steps.ver.outputs.name }}
           make_latest: true
           files: out/*.apk
-          body: |
-            APK do Vortex para Android. Baixe o arquivo `.apk` abaixo e instale no celular
-            (se pedir, permita "instalar apps desconhecidos" para o navegador ou gerenciador de arquivos).
+          body_path: notes.md

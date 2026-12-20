@@ -8,6 +8,7 @@ import { renderPage } from './editor.js';
 import { EditorScreen } from './ui.js';
 import { h, icon, dialog, confirmDialog, promptDialog, toast } from './components.js';
 import { isNative } from './platform.js';
+import { checkForUpdate } from './updater.js';
 
 const VERSION = __APP_VERSION__;
 const root = document.getElementById('app');
@@ -129,8 +130,8 @@ function about() {
       h('p', {}, 'Privacidade: o Vortex funciona offline e guarda seus designs só no seu aparelho. Não há cadastro, anúncios nem coleta de dados. A internet só é usada quando você busca imagens no banco de imagens (Openverse).'),
       h('p', {}, 'Créditos: Fabric.js (MIT), ícones Lucide (ISC), fontes Google Fonts/Fontsource (SIL OFL), jsPDF (MIT), qrcode (MIT), Capacitor (MIT). Imagens do banco são Creative Commons de seus autores — confira a licença de cada uma.'),
       h('p', {}, 'Contato: lohanlilson@gmail.com')),
-    actions: [{ label: 'Fechar', primary: true }],
-  });
+    actions: [{ label: 'Procurar atualizações', value: 'update' }, { label: 'Fechar', primary: true }],
+  }).then((r) => { if (r === 'update') checkForUpdate(VERSION, { manual: true }); });
 }
 
 function closeTopModal() {
@@ -151,6 +152,7 @@ async function start() {
   }
   window.addEventListener('beforeunload', () => { if (current) { current.ed.commitPage(); save(current.design); } });
   home();
+  setTimeout(() => checkForUpdate(VERSION), 1500);
 }
 
 start();
