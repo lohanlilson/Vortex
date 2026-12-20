@@ -45,20 +45,21 @@ jobs:
       - name: Chave de assinatura
         env:
           KEYSTORE_B64: ${{ secrets.VORTEX_KEYSTORE_B64 }}
+          PW: ${{ secrets.VORTEX_KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/vortex.jks"
-            echo "VORTEX_KEYSTORE=$RUNNER_TEMP/vortex.jks" >> "$GITHUB_ENV"
-          else
-            echo "::notice::Sem a chave VORTEX_KEYSTORE_B64 — usando a chave fixa do repositório."
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$PW" ]; then
+            echo "::error::Faltam os segredos VORTEX_KEYSTORE_B64 e VORTEX_KEYSTORE_PASSWORD (Settings > Secrets and variables > Actions)."
+            exit 1
           fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/vortex.jks"
+          echo "VORTEX_KEYSTORE=$RUNNER_TEMP/vortex.jks" >> "$GITHUB_ENV"
 
       - name: Compilar APK
         working-directory: android
         env:
           VORTEX_KEYSTORE_PASSWORD: ${{ secrets.VORTEX_KEYSTORE_PASSWORD }}
-          VORTEX_KEY_ALIAS: ${{ secrets.VORTEX_KEY_ALIAS }}
-          VORTEX_KEY_PASSWORD: ${{ secrets.VORTEX_KEY_PASSWORD }}
+          VORTEX_KEY_ALIAS: vortex
+          VORTEX_KEY_PASSWORD: ${{ secrets.VORTEX_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon --stacktrace
