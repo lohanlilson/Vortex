@@ -1,0 +1,82 @@
+name: APK Android
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Gerar app web e sincronizar Android
+        run: |
+          npx vite build
+          npx cap sync android
+
+      - name: Versão
+        id: ver
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "name=$V" >> "$GITHUB_OUTPUT"
+          echo "VERSION_NAME=$V" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
+
+      - name: Chave de assinatura
+        env:
+          KEYSTORE_B64: ${{ secrets.VORTEX_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/vortex.jks"
+            echo "VORTEX_KEYSTORE=$RUNNER_TEMP/vortex.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sem a chave VORTEX_KEYSTORE_B64 — o APK será assinado com chave de depuração."
+          fi
+
+      - name: Compilar APK
+        working-directory: android
+        env:
+          VORTEX_KEYSTORE_PASSWORD: ${{ secrets.VORTEX_KEYSTORE_PASSWORD }}
+          VORTEX_KEY_ALIAS: ${{ secrets.VORTEX_KEY_ALIAS }}
+          VORTEX_KEY_PASSWORD: ${{ secrets.VORTEX_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          mkdir -p ../out
+          cp app/build/outputs/apk/release/app-release.apk "../out/Vortex-${{ steps.ver.outputs.name }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vortex-${{ steps.ver.outputs.name }}
+          path: out/*.apk
+
+      - name: Publicar versão
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.name }}
+          name: Vortex ${{ steps.ver.outputs.name }}
+          make_latest: true
+          files: out/*.apk
+          body: |
+            APK do Vortex para Android. Baixe o arquivo `.apk` abaixo e instale no celular
+            (se pedir, permita "instalar apps desconhecidos" para o navegador ou gerenciador de arquivos).

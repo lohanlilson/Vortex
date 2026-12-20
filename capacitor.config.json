@@ -1,0 +1,12 @@
+{
+  "appId": "io.github.lohanlilson.vortex",
+  "appName": "Vortex",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0f0f17"
+  },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true }
+  }
+}

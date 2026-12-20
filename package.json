@@ -1,0 +1,44 @@
+{
+  "name": "vortex",
+  "version": "1.0.0",
+  "description": "Vortex — editor de design para Android",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "sync": "vite build && npx cap sync android"
+  },
+  "author": "Lohan Lilson S. Lopes",
+  "license": "MIT",
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
+    "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2",
+    "@fontsource/anton": "^5.3.1",
+    "@fontsource/bebas-neue": "^5.3.1",
+    "@fontsource/dancing-script": "^5.3.1",
+    "@fontsource/great-vibes": "^5.3.1",
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/lato": "^5.3.1",
+    "@fontsource/lobster": "^5.3.1",
+    "@fontsource/merriweather": "^5.3.1",
+    "@fontsource/montserrat": "^5.3.1",
+    "@fontsource/oswald": "^5.3.1",
+    "@fontsource/pacifico": "^5.3.1",
+    "@fontsource/playfair-display": "^5.3.1",
+    "@fontsource/poppins": "^5.3.1",
+    "@fontsource/raleway": "^5.3.1",
+    "@fontsource/roboto": "^5.3.1",
+    "@iconify-json/lucide": "^1.2.168",
+    "fabric": "^6.9.1",
+    "jspdf": "^4.2.1",
+    "qrcode": "^1.5.4"
+  },
+  "private": true,
+  "type": "module"
+}
