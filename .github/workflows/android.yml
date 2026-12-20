@@ -50,7 +50,7 @@ jobs:
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/vortex.jks"
             echo "VORTEX_KEYSTORE=$RUNNER_TEMP/vortex.jks" >> "$GITHUB_ENV"
           else
-            echo "::warning::Sem a chave VORTEX_KEYSTORE_B64 — o APK será assinado com chave de depuração."
+            echo "::notice::Sem a chave VORTEX_KEYSTORE_B64 — usando a chave fixa do repositório."
           fi
 
       - name: Compilar APK
