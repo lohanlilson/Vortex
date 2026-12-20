@@ -9,7 +9,7 @@ import {
 import { allFonts, addCustomFont, ensureFont, isCustomFont, removeCustomFont } from './fonts.js';
 import { SHAPES, LINES, CLIP_SHAPES, shapeThumb } from './shapes.js';
 import { loadIcons, searchIcons, iconSvg, iconObject } from './icons.js';
-import { TEMPLATES } from './templates.js';
+import { templateBrowser } from './templateBrowser.js';
 import {
   pickFile, blobToDataUrl, downscaleDataUrl, fetchAsDataUrl, saveFiles, shareFiles,
   dataUrlToBase64, safeName,
@@ -169,16 +169,9 @@ export class EditorScreen {
   // ---------- Modelos ----------
   panelTemplates() {
     openSheet('Modelos', (body) => {
-      body.appendChild(h('p', { class: 'hint' }, 'O modelo é aplicado na página atual e ajustado ao tamanho do seu design.'));
-      const grid = h('div', { class: 'grid tpl-grid' });
-      body.appendChild(grid);
-      for (const t of TEMPLATES) {
-        const card = h('button', { class: 'tpl-card' }, h('div', { class: 'tpl-img' }), h('span', {}, `${t.name} · ${t.w}×${t.h}`));
-        grid.appendChild(card);
-        renderPage({ bg: t.bg, objects: t.objects }, t.w, t.h, { format: 'jpeg', quality: 0.8, multiplier: 240 / Math.max(t.w, t.h) })
-          .then((url) => { card.querySelector('.tpl-img').style.backgroundImage = `url(${url})`; });
-        card.onclick = () => this.applyTemplate(t);
-      }
+      body.appendChild(h('p', { class: 'hint' }, 'Escolha um tema. O modelo é aplicado na página atual e ajustado ao tamanho do seu design; os do mesmo formato aparecem primeiro.'));
+      templateBrowser(body, { onPick: (t) => this.applyTemplate(t), themeId: this._lastTheme, ratio: this.ed.W / this.ed.H });
+      body.addEventListener('click', (e) => { const c = e.target.closest('.theme-chips .chip'); if (c) this._lastTheme = c.dataset.id; });
     }, { tall: true });
   }
 

@@ -3,7 +3,8 @@ import { App } from '@capacitor/app';
 import { db, uid } from './db.js';
 import { loadCustomFonts } from './fonts.js';
 import { PRESET_GROUPS, MAX_SIDE, toPixels } from './presets.js';
-import { TEMPLATES } from './templates.js';
+import { loadThemes } from './templates.js';
+import { templateBrowser, thumbFor } from './templateBrowser.js';
 import { renderPage } from './editor.js';
 import { EditorScreen } from './ui.js';
 import { h, icon, dialog, confirmDialog, promptDialog, toast } from './components.js';
@@ -14,6 +15,7 @@ const VERSION = __APP_VERSION__;
 const root = document.getElementById('app');
 let current = null; // EditorScreen ativo
 window.vortex = () => current;
+window.vortexTest = { loadThemes, renderPage };
 
 function newDesign(w, h, name, page) {
   return {
@@ -53,16 +55,16 @@ async function home() {
           h('div', { class: 'quick-shape', style: { aspectRatio: `${p.w}/${p.h}` } }),
           h('span', {}, p.name))))),
     h('section', {},
-      h('h2', {}, 'Começar de um modelo'),
+      h('h2', {}, 'Modelos por tema'),
       (() => {
         const row = h('div', { class: 'quick-row' });
-        for (const t of TEMPLATES) {
-          const b = h('button', { class: 'quick tpl' }, h('div', { class: 'quick-img', style: { aspectRatio: `${t.w}/${t.h}` } }), h('span', {}, t.name));
-          b.onclick = () => openEditor(newDesign(t.w, t.h, t.name, { bg: JSON.parse(JSON.stringify(t.bg)), objects: JSON.parse(JSON.stringify(t.objects)) }));
-          renderPage({ bg: t.bg, objects: t.objects }, t.w, t.h, { format: 'jpeg', quality: 0.8, multiplier: 220 / Math.max(t.w, t.h) })
-            .then((u) => { b.querySelector('.quick-img').style.backgroundImage = `url(${u})`; });
+        loadThemes().then((themes) => { for (const th of themes) {
+          const first = th.templates[0];
+          const b = h('button', { class: 'quick tpl theme-card' }, h('div', { class: 'quick-img', style: { aspectRatio: `${first.w}/${first.h}` } }), h('span', {}, th.name), h('small', {}, `${th.templates.length} modelos`));
+          b.onclick = () => openTemplates(th.id);
+          thumbFor(first, 240).then((u) => { b.querySelector('.quick-img').style.backgroundImage = `url(${u})`; });
           row.appendChild(b);
-        }
+        } });
         return row;
       })()),
     h('section', {},
@@ -78,6 +80,22 @@ async function home() {
     list.appendChild(card);
   }
   root.appendChild(screen);
+}
+
+function openTemplates(themeId) {
+  const body = h('div', {});
+  const overlay = h('div', { class: 'modal full' },
+    h('div', { class: 'modal-box size-box' },
+      h('div', { class: 'size-head' }, h('h3', {}, 'Modelos'), h('button', { class: 'icon-btn', html: icon('close'), onclick: () => overlay.remove() })),
+      body));
+  document.body.appendChild(overlay);
+  templateBrowser(body, {
+    themeId,
+    onPick: (t) => {
+      overlay.remove();
+      openEditor(newDesign(t.w, t.h, t.name, { bg: JSON.parse(JSON.stringify(t.bg)), objects: JSON.parse(JSON.stringify(t.objects)) }));
+    },
+  });
 }
 
 async function designMenu(d) {
