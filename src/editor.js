@@ -1,7 +1,7 @@
 // Núcleo do editor: canvas, páginas, histórico, gestos, alinhamento magnético e exportação.
 import {
   Canvas, StaticCanvas, Rect, Textbox, FabricImage, Group, ActiveSelection, Gradient,
-  Shadow, Point, util, filters, loadSVGFromString, config, FabricObject,
+  Shadow, Point, util, filters, loadSVGFromString, config, FabricObject, IText,
 } from 'fabric';
 import { ensureFontsForObjects, ensureFont } from './fonts.js';
 import { makeClip } from './shapes.js';
@@ -11,7 +11,7 @@ config.textureSize = 4096;
 export const PROPS = [
   'id', 'name', 'lockedByUser', 'isBgImage', 'clipShape', 'iconName', 'iconColor', 'imgMeta',
   'selectable', 'evented', 'hasControls', 'lockMovementX', 'lockMovementY', 'lockScalingX',
-  'lockScalingY', 'lockRotation', 'editable', 'visible',
+  'lockScalingY', 'lockRotation', 'visible',
 ];
 
 const MIN_ZOOM = 0.03;
@@ -52,6 +52,9 @@ export function buildFilters(adj = {}) {
 }
 
 function restoreObject(o) {
+  // No celular o texto é editado pela caixa de edição, não direto na tela (evita teclado deslocando tudo).
+  if (o.type === 'textbox') o.editable = false;
+  if (o._objects) o._objects.forEach(restoreObject);
   if (o.isBgImage) o.set({ selectable: false, evented: false });
   if (o.type === 'image' || o instanceof FabricImage) {
     const adj = o.imgMeta?.adj;
@@ -79,13 +82,13 @@ export async function renderPage(page, w, h, { format = 'png', multiplier = 1, q
 }
 
 export class Editor {
-  constructor(host, design, { onSelection, onChange, onHistory, onZoom } = {}) {
+  constructor(host, design, { onSelection, onChange, onHistory, onZoom, onTextTap } = {}) {
     this.host = host;
     this.design = design;
     this.W = design.w;
     this.H = design.h;
     this.pageIndex = 0;
-    this.cb = { onSelection, onChange, onHistory, onZoom };
+    this.cb = { onSelection, onChange, onHistory, onZoom, onTextTap };
     this.history = [];
     this.hIndex = -1;
     this.loading = false;
@@ -116,6 +119,8 @@ export class Editor {
   }
 
   _styleControls() {
+    Textbox.ownDefaults.editable = false;
+    if (IText.ownDefaults) IText.ownDefaults.editable = false;
     Object.assign(FabricObject.ownDefaults, {
       cornerColor: '#ffffff', cornerStrokeColor: '#8b5cf6', borderColor: '#8b5cf6', cornerStyle: 'circle',
       cornerSize: 20, touchCornerSize: 48, transparentCorners: false, borderScaleFactor: 2, padding: 4,
@@ -269,8 +274,12 @@ export class Editor {
   resize() {
     const r = this.host.getBoundingClientRect();
     if (!r.width || !r.height) return;
+    const prev = this._size;
     this.canvas.setDimensions({ width: r.width, height: r.height });
-    this.fit();
+    this._size = { w: r.width, h: r.height };
+    // Só reenquadra quando a largura muda (girar a tela); o teclado abrindo não mexe na página.
+    if (!prev || Math.abs(prev.w - r.width) > 1) this.fit();
+    else this.canvas.requestRenderAll();
   }
 
   fit() {
@@ -302,16 +311,43 @@ export class Editor {
     c.on('text:changed', () => this.changed());
     c.on('text:editing:exited', () => this.changed());
 
-    c.on('object:moving', (e) => this._snap(e.target));
+    c.on('object:moving', (e) => {
+      const t = e.target;
+      const d = this._down;
+      if (d && d.target === t && !d.dragging) {
+        const p = e.e ? this.canvas.getViewportPoint(e.e) : null;
+        const dist = p ? Math.hypot(p.x - d.p.x, p.y - d.p.y) : 99;
+        if (dist < 12) {
+          // Toque com tremida do dedo: não move nada.
+          t.set({ left: d.left, top: d.top });
+          t.setCoords();
+          return;
+        }
+        d.dragging = true;
+      }
+      this._snap(t);
+    });
     c.on('object:scaling', () => { this.guides = []; });
-    c.on('mouse:up', () => {
+    c.on('mouse:up', (e) => {
       if (this.guides.length) { this.guides = []; c.requestRenderAll(); }
       this._panning = false;
+      const d = this._down;
+      this._down = null;
+      if (!d || d.dragging || this._pinching || this.multiSelect) return;
+      const t = e.target;
+      // Toque em um texto que já estava selecionado: abre a edição.
+      if (t && t === d.target && d.wasSelected && t.type === 'textbox' && !t.lockedByUser) this.cb.onTextTap?.(t);
     });
 
     c.on('mouse:down:before', () => { this._prevSel = c.getActiveObjects().slice(); });
     c.on('mouse:down', (e) => {
       if (this._pinching) return;
+      if (e.target) {
+        this._down = {
+          target: e.target, p: e.viewportPoint, left: e.target.left, top: e.target.top,
+          wasSelected: (this._prevSel || []).includes(e.target), dragging: false,
+        };
+      }
       if (!e.target) {
         this._panning = true;
         this._last = e.viewportPoint;
@@ -412,7 +448,7 @@ export class Editor {
   }
 
   _snap(obj) {
-    const th = 10 / this.canvas.getZoom();
+    const th = 6 / this.canvas.getZoom();
     const b = obj.getBoundingRect();
     const xs = [0, this.W / 2, this.W];
     const ys = [0, this.H / 2, this.H];
@@ -469,7 +505,7 @@ export class Editor {
     if (text) spec.text = text;
     await ensureFont(spec.fontFamily, spec.fontWeight);
     const t = new Textbox(spec.text, {
-      ...spec, fill: '#111111', textAlign: 'center', width: Math.min(900, spec.text.length * spec.fontSize * 0.62), splitByGrapheme: false,
+      ...spec, fill: '#111111', textAlign: 'center', width: Math.min(900, spec.text.length * spec.fontSize * 0.62), splitByGrapheme: false, editable: false,
     });
     return this.place(t);
   }
@@ -479,7 +515,7 @@ export class Editor {
     let y = 0;
     for (const l of lines) {
       await ensureFont(l.fontFamily, l.fontWeight);
-      const t = new Textbox(l.text, { fill: '#111111', textAlign: 'center', width: 900, left: 0, top: y, ...l });
+      const t = new Textbox(l.text, { fill: '#111111', textAlign: 'center', width: 900, left: 0, top: y, editable: false, ...l });
       y += t.height + 10;
       objs.push(t);
     }
@@ -590,7 +626,6 @@ export class Editor {
       lockedByUser: lock, lockMovementX: lock, lockMovementY: lock, lockScalingX: lock, lockScalingY: lock,
       lockRotation: lock, hasControls: !lock,
     };
-    if (obj.type === 'textbox') props.editable = !lock;
     obj.set(props);
     this.canvas.requestRenderAll();
     if (commit) this.changed();

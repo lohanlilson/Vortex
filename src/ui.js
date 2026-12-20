@@ -69,6 +69,7 @@ export class EditorScreen {
       onChange: (d) => this.onSave(d, false),
       onHistory: ({ canUndo, canRedo }) => { this.undoBtn.disabled = !canUndo; this.redoBtn.disabled = !canRedo; },
       onZoom: (z) => { this.zoomLbl.textContent = `${Math.round(z * 100)}%`; },
+      onTextTap: () => this.editText(),
     });
     await this.ed.loadPage(0);
     this.ed.resize();
