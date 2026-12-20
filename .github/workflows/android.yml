@@ -64,6 +64,7 @@ jobs:
           ./gradlew assembleRelease --no-daemon --stacktrace
           mkdir -p ../out
           cp app/build/outputs/apk/release/app-release.apk "../out/Vortex-${{ steps.ver.outputs.name }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk ../out/Vortex.apk
 
       - uses: actions/upload-artifact@v4
         with:
