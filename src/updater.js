@@ -1,9 +1,7 @@
 // Atualização automática pelo GitHub: confere a versão mais nova ao abrir o app.
-import { registerPlugin } from '@capacitor/core';
 import { h, dialog, toast } from './components.js';
 import { isNative } from './platform.js';
 
-const Updater = registerPlugin('Updater');
 const REPO = 'lohanlilson/Vortex';
 
 function newer(a, b) {
@@ -60,26 +58,9 @@ export async function checkForUpdate(current, { manual = false } = {}) {
   await install(asset.browser_download_url);
 }
 
+// Abre o download no navegador do celular; o próprio Android cuida da instalação.
+// (O app não instala APKs sozinho: isso evita o alerta do Play Protect.)
 async function install(url) {
-  const { allowed } = await Updater.canInstall();
-  if (!allowed) {
-    const ok = await dialog({
-      title: 'Permitir atualizações',
-      body: 'Para o Vortex instalar a versão nova, ative "Permitir desta fonte" na próxima tela e depois volte aqui e toque em Atualizar de novo.',
-      actions: [{ label: 'Cancelar', value: false }, { label: 'Abrir ajuste', value: true, primary: true }],
-    });
-    if (ok) await Updater.openInstallSettings();
-    return;
-  }
-  const box = h('div', { class: 'modal loading' }, h('div', { class: 'modal-box' }, h('div', { class: 'spinner' }), h('p', {}, 'Baixando atualização… 0%')));
-  document.body.appendChild(box);
-  const sub = await Updater.addListener('progress', ({ percent }) => { box.querySelector('p').textContent = `Baixando atualização… ${percent}%`; });
-  try {
-    await Updater.downloadAndInstall({ url });
-  } catch (e) {
-    toast('Não foi possível baixar a atualização');
-  } finally {
-    sub.remove();
-    box.remove();
-  }
+  window.location.href = url;
+  toast('O download abriu no navegador. Ao terminar, toque no arquivo para instalar.', 5000);
 }
